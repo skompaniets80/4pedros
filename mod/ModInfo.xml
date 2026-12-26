@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+    <Name value="FourPedrosSmokeTest"/>
+    <DisplayName value="4 Pedros To Die - Smoke Test"/>
+    <Version value="0.1.1"/>
+    <Description value="Mod loading and Harmony compatibility test"/>
+    <Author value="4 Pedros Team"/>
+</xml>

@@ -1,0 +1,25 @@
+name: Source checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Validate target settings
+        run: python3 scripts/release.py check
+      - name: Test release and rollback
+        run: python3 -m unittest discover -s tests -v
+      - name: Validate scripts
+        run: |
+          bash -n scripts/setup_vps.sh
+          python3 -m py_compile scripts/*.py

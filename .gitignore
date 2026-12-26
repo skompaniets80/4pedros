@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+dist/
+*.dll
+*.pdb
+__pycache__/
+*.pyc
+.DS_Store
+.env
+local.config.json
