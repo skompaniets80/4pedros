@@ -60,6 +60,73 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(status["deployed"], self.sha)
         self.assertEqual(status["client_mods"], str(self.client_mods))
 
+    def enable_publishing(self):
+        self.config.update(publish_releases=True, gh="/gh")
+        (self.state / "config.json").write_text(json.dumps(self.config))
+
+    def test_publish_after_both_deployments_once(self):
+        self.archive.write_bytes(b"already built")
+        self.enable_publishing()
+        with patch.object(agent, "git", self.git), patch.object(agent, "game_running", return_value=False), patch.object(agent, "run") as run:
+            agent.sync(self.state)
+            self.assertEqual(len(run.call_args_list), 3)
+            self.assertEqual(run.call_args_list[0].args[0], "/usr/bin/ssh")
+            self.assertIn("deploy-client", run.call_args_list[1].args)
+            self.assertIn("publish", run.call_args_list[2].args)
+            agent.sync(self.state)
+            self.assertEqual(len(run.call_args_list), 3)
+        status = json.loads((self.state / "status.json").read_text())
+        self.assertIn(self.sha, status["published_releases"])
+        self.assertFalse(status["pending_releases"])
+
+    def test_backfills_current_deployed_archive_without_restart(self):
+        self.archive.write_bytes(b"deployed package")
+        self.enable_publishing()
+        (self.state / "status.json").write_text(json.dumps({
+            "deployed": self.sha, "processed": self.sha,
+            "last_package": str(self.archive), "client_mods": str(self.client_mods)
+        }))
+        with patch.object(agent, "git", self.git), patch.object(agent, "run") as run:
+            agent.sync(self.state)
+            self.assertEqual(len(run.call_args_list), 1)
+            self.assertIn("publish", run.call_args.args)
+            self.assertIn(self.archive, run.call_args.args)
+
+    def test_upload_failure_does_not_fail_deployment_and_retries(self):
+        self.archive.write_bytes(b"already built")
+        self.enable_publishing()
+        fail = True
+
+        def run(*args, **kwargs):
+            if "publish" in args and fail:
+                raise subprocess.CalledProcessError(1, args)
+
+        with patch.object(agent, "git", self.git), patch.object(agent, "game_running", return_value=False), patch.object(agent, "run", side_effect=run) as mocked:
+            agent.sync(self.state)
+            status = json.loads((self.state / "status.json").read_text())
+            self.assertEqual(status["deployed"], self.sha)
+            self.assertNotIn("failed", status)
+            self.assertIn(self.sha, status["pending_releases"])
+            agent.sync(self.state)
+            self.assertEqual(len(mocked.call_args_list), 3)  # Backoff avoids hammering GitHub.
+            fail = False
+            agent.sync(self.state, retry=True)
+            self.assertEqual(len(mocked.call_args_list), 4)
+            self.assertIn("publish", mocked.call_args.args)
+        status = json.loads((self.state / "status.json").read_text())
+        self.assertIn(self.sha, status["published_releases"])
+        self.assertFalse(status["pending_releases"])
+
+    def test_no_release_when_server_deployment_fails(self):
+        self.archive.write_bytes(b"already built")
+        self.enable_publishing()
+        failure = subprocess.CalledProcessError(1, ["/usr/bin/ssh"])
+        with patch.object(agent, "git", self.git), patch.object(agent, "game_running", return_value=False), patch.object(agent, "run", side_effect=failure) as run:
+            with self.assertRaises(RuntimeError):
+                agent.sync(self.state)
+            self.assertEqual(len(run.call_args_list), 1)
+        self.assertNotIn("pending_releases", json.loads((self.state / "status.json").read_text()))
+
     def test_failed_server_prevents_client_update(self):
         self.archive.write_bytes(b"already built")
         failure = subprocess.CalledProcessError(1, ["/usr/bin/ssh"])
