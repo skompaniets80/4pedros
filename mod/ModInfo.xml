@@ -2,7 +2,7 @@
 <xml>
     <Name value="FourPedrosSmokeTest"/>
     <DisplayName value="4 Pedros To Die - Smoke Test"/>
-    <Version value="0.1.1"/>
-    <Description value="Mod loading and Harmony compatibility test"/>
+    <Version value="0.1.2"/>
+    <Description value="Mod loading, Harmony, and read-only zombie damage tracing"/>
     <Author value="4 Pedros Team"/>
 </xml>
