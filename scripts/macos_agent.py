@@ -85,6 +85,52 @@ def client_install(repo, config, config_path, archive, detail):
     retire_previous(config, config_path)
 
 
+def queue_current_release(config, status, status_path):
+    """Remember deployed packages independently of the deployment result."""
+    if not config.get("publish_releases"):
+        return
+    commit, archive = status.get("deployed"), status.get("last_package")
+    if not commit or not archive or commit in status.get("published_releases", {}):
+        return
+    queue = status.setdefault("pending_releases", {})
+    if commit not in queue:
+        queue[commit] = {"archive": archive}
+        atomic_json(status_path, status)
+
+
+def publish_pending(repo, sha, config, status, status_path, retry=False):
+    """Publishing is a separate, retryable stage; never roll back a deployment."""
+    if not config.get("publish_releases"):
+        return
+    queue_current_release(config, status, status_path)
+    queue = status.get("pending_releases", {})
+    now = time.time()
+    due = [(commit, entry) for commit, entry in queue.items()
+           if retry or entry.get("retry_after", 0) <= now]
+    if not due:
+        return
+    # The current trusted main contains the publisher and complete changelog,
+    # even when the deployed archive was built from an earlier commit.
+    git(repo, "checkout", "--quiet", "--detach", sha)
+    for commit, entry in due:
+        archive = Path(entry["archive"])
+        detail = archive.parent / "publish.log"
+        try:
+            log(f"{commit[:12]} publishing GitHub release")
+            run_logged(detail, sys.executable, repo / "scripts/publish_release.py", "publish",
+                       "--archive", archive, "--commit", commit, "--gh", config["gh"],
+                       timeout=360)
+        except Exception as exc:
+            entry.update(retry_after=time.time() + 300, error=str(exc))
+            atomic_json(status_path, status)
+            log(f"{commit[:12]} release upload failed; retrying in 5 minutes (details: {detail})")
+        else:
+            status.setdefault("published_releases", {})[commit] = str(archive)
+            del queue[commit]
+            atomic_json(status_path, status)
+            log(f"{commit[:12]} GitHub release published")
+
+
 def sync(state_dir, retry=False):
     config_path = state_dir / "config.json"
     config = json.loads(config_path.read_text())
@@ -103,6 +149,19 @@ def sync(state_dir, retry=False):
     short = sha[:12]
     status_path = state_dir / "status.json"
     status = json.loads(status_path.read_text()) if status_path.exists() else {}
+    # Queue the previous deployment before a new one can replace last_package.
+    queue_current_release(config, status, status_path)
+    try:
+        sync_deployment(repo, sha, short, config, config_path, status, status_path, state_dir, retry)
+    finally:
+        try:
+            publish_pending(repo, sha, config, status, status_path, retry)
+        except Exception as exc:
+            # Release-stage failures must not hide a deployment result.
+            log(f"GitHub release stage failed: {exc}")
+
+
+def sync_deployment(repo, sha, short, config, config_path, status, status_path, state_dir, retry):
     if retry:
         status.pop("failed", None)
         status.pop("notice", None)

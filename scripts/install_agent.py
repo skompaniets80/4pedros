@@ -41,6 +41,11 @@ def main():
     parser.add_argument("--dotnet", type=Path,
                         default=old.get("dotnet", shutil.which("dotnet") or "/usr/local/share/dotnet/dotnet"))
     parser.add_argument("--interval", type=int, default=old.get("interval", 60))
+    parser.add_argument("--publish-releases", action=argparse.BooleanOptionalAction,
+                        default=old.get("publish_releases", False),
+                        help="Publish successfully deployed ZIPs to GitHub Releases")
+    parser.add_argument("--gh", type=Path,
+                        default=old.get("gh") or shutil.which("gh") or "/opt/homebrew/bin/gh")
     args = parser.parse_args()
     if sys.platform != "darwin" or os.getuid() == 0:
         raise SystemExit("Run under your normal macOS user, without sudo.")
@@ -55,6 +60,11 @@ def main():
                  args.ssh_key.expanduser(), args.dotnet.expanduser()):
         if not path.is_file():
             raise SystemExit(f"Missing dependency: {path}")
+    gh = args.gh.expanduser().resolve()
+    if args.publish_releases:
+        if not gh.is_file():
+            raise SystemExit("Install GitHub CLI (gh) or specify --gh PATH before enabling publishing.")
+        subprocess.run([str(gh), "auth", "status", "--hostname", "github.com"], check=True)
     STATE.mkdir(parents=True, exist_ok=True)
     STATE.chmod(0o700)
     agent = STATE / "macos_agent.py"
@@ -69,7 +79,8 @@ def main():
     config = {"vps": args.vps, "ssh_key": str(args.ssh_key.expanduser().resolve()),
               "sdk_dir": str(sdk), "dotnet": str(args.dotnet.expanduser().resolve()),
               "client_mods": str(client_mods), "interval": args.interval,
-              "previous_client_mods": sorted(str(p) for p in previous)}
+              "previous_client_mods": sorted(str(p) for p in previous),
+              "publish_releases": args.publish_releases, "gh": str(gh)}
     launch_agents = Path.home() / "Library/LaunchAgents"
     launch_agents.mkdir(parents=True, exist_ok=True)
     plist = launch_agents / f"{LABEL}.plist"
