@@ -13,7 +13,7 @@ namespace FourPedros
 
         public void InitMod(Mod _modInstance)
         {
-            Debug.Log("[4Pedros] Version 0.1.2 initialized.");
+            Debug.Log("[4Pedros] Version 0.1.3 initialized.");
             Debug.Log("[4Pedros] Harmony assembly: " + typeof(Harmony).Assembly.FullName);
 
             BloodMoonSpawnPatch.Install();
@@ -34,6 +34,15 @@ namespace FourPedros
             catch (Exception ex)
             {
                 Debug.LogError($"[4Pedros] Harmony patch failed: {ex}");
+            }
+
+            try
+            {
+                DamageTrace.Install();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[4Pedros] Damage Trace initialization failed: {ex}");
             }
         }
 

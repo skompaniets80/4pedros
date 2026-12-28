@@ -15,11 +15,11 @@ namespace FourPedros
 
         internal static void Install()
         {
-            if (!GameManager.IsDedicatedServer)
-                return;
-
             try
             {
+                if (!GameManager.IsDedicatedServer)
+                    return;
+
                 var partyType = AccessTools.TypeByName("AIDirectorBloodMoonParty");
                 var spawn = partyType == null ? null : AccessTools.DeclaredMethod(
                     partyType, "SpawnZombie",
