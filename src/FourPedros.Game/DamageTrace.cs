@@ -27,7 +27,7 @@ namespace FourPedros
             if (TryPatch(harmony, "ProcessDamageResponse", responseArgs)) installed++;
             if (TryPatch(harmony, "ProcessDamageResponseLocal", responseArgs)) installed++;
 
-            Debug.Log($"[4Pedros] Damage Trace 0.1.2 initialized: {installed}/4 methods patched.");
+            Debug.Log($"[4Pedros] Damage Trace initialized: {installed}/4 methods patched.");
         }
 
         private static bool TryPatch(Harmony harmony, string methodName, Type[] args)
