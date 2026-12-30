@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace FourPedros
 {
-    // Dedicated-server-only. Keep the original zombie creation and spawn-position
+    // World-host-only. Keep the original zombie creation and spawn-position
     // search; change just the radius vector passed to the Blood Moon spawner.
     internal static class BloodMoonSpawnPatch
     {
@@ -17,9 +17,6 @@ namespace FourPedros
         {
             try
             {
-                if (!GameManager.IsDedicatedServer)
-                    return;
-
                 var partyType = AccessTools.TypeByName("AIDirectorBloodMoonParty");
                 var spawn = partyType == null ? null : AccessTools.DeclaredMethod(
                     partyType, "SpawnZombie",
@@ -47,7 +44,7 @@ namespace FourPedros
                 var postfix = AccessTools.DeclaredMethod(typeof(BloodMoonSpawnPatch), nameof(AfterSpawn));
                 new Harmony(HarmonyId).Patch(spawn, prefix: new HarmonyMethod(prefix),
                     postfix: new HarmonyMethod(postfix));
-                Debug.Log("[4Pedros/BloodMoon] 360-degree spawning patch installed (N, S, E, W).");
+                Debug.Log("[4Pedros/BloodMoon] 360-degree spawning patch installed (N, S, E, W; active on world host only).");
             }
             catch (Exception ex)
             {
@@ -60,6 +57,14 @@ namespace FourPedros
         private static void BeforeSpawn(object __instance, ref Vector3 __3, out int __state)
         {
             __state = -1;
+            // Do not decide the role at mod initialization: a game process can
+            // open a local world, host multiplayer, or join a remote server.
+            // IsServer describes the authority over the active world, not the
+            // executable type. An unavailable connection manager is not authority.
+            var connection = ConnectionManager.Instance;
+            if (connection == null || !connection.IsServer)
+                return;
+
             var radius = __3;
             if (!BloodMoonSectorCycle.TryGetRadius(radius.x, radius.z, out float distance))
                 return;

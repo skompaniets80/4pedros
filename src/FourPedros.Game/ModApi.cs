@@ -13,7 +13,7 @@ namespace FourPedros
 
         public void InitMod(Mod _modInstance)
         {
-            Debug.Log("[4Pedros] Version 0.1.3 initialized.");
+            Debug.Log("[4Pedros] Version 0.1.4 initialized.");
             Debug.Log("[4Pedros] Harmony assembly: " + typeof(Harmony).Assembly.FullName);
 
             BloodMoonSpawnPatch.Install();
