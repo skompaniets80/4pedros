@@ -2,6 +2,14 @@
 
 All builds target **7 Days to Die V3.5.0 Stable (b16)**, with EAC disabled. These are experimental test builds, not production-ready releases.
 
+## 0.1.4 — 2026-12-30
+
+- Enables 360° Blood Moon spawning in single-player, player-hosted multiplayer and dedicated-server worlds.
+- Registers the Harmony hook at mod load, then checks world authority for each spawn attempt. Remote multiplayer clients never change the spawn direction, even after switching between local and remote sessions.
+- Preserves the four-sector cycle, vanilla spawn limits and position validation, and existing damage tracing.
+- Test locally with EAC disabled: start a new single-player test world, use F1 → `cm` and U to obtain equipment, then move time forward to shortly before the next Blood Moon (e.g. `settime 7 21 45` with the default fresh-world schedule).
+- Verify the installation message and successful sector messages in the world host's log. Registration alone does not establish that the spawn mechanics are active. Actual in-game distribution still requires testing; use a disposable test world when changing the clock.
+
 ## 0.1.3 — 2026-12-28
 
 - Blood Moon spawn attempts now rotate through four cardinal directions (N, S, E, W), independently for each Blood Moon party.
